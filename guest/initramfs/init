@@ -13,6 +13,21 @@ echo "gen-guest: memory $(grep MemTotal /proc/meminfo | tr -s ' ')"
 echo "gen-guest: uptime $(cut -d' ' -f1 /proc/uptime) s"
 sleep 1
 echo "gen-guest: uptime after sleep 1: $(cut -d' ' -f1 /proc/uptime) s"
+# A disk from gen, if any: its size, the first bytes of its second 4 KiB
+# block (an Android super partition has its metadata magic "gDla" there),
+# a read speed, and a write that must read back (gen keeps it in RAM).
+if [ -b /dev/vda ]; then
+    echo "gen-guest: disk vda, $(cat /sys/block/vda/size) sectors"
+    echo "gen-guest: vda block 1: $(dd if=/dev/vda bs=4096 skip=1 count=1 2>/dev/null | head -c 16 | od -A n -t x1 | tr -s ' ')"
+    t0=$(cut -d' ' -f1 /proc/uptime)
+    dd if=/dev/vda of=/dev/null bs=1048576 count=16 2>/dev/null
+    t1=$(cut -d' ' -f1 /proc/uptime)
+    echo "gen-guest: read 16 MiB from vda in $t0 -> $t1 s"
+    last=$(( $(cat /sys/block/vda/size) - 8 ))
+    echo gen-guest-write-check | dd of=/dev/vda bs=512 seek=$last conv=sync,fsync 2>/dev/null
+    echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+    echo "gen-guest: vda write read back: $(dd if=/dev/vda bs=512 skip=$last count=1 iflag=direct 2>/dev/null | head -c 21)"
+fi
 if [ ! -c /dev/hvc0 ]; then
     echo "gen-guest: no provider link (/dev/hvc0); powering off"
     poweroff -f
