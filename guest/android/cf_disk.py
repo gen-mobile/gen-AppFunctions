@@ -96,6 +96,8 @@ service gen_bridge /system/bin/sh -c "for a in /mnt/gen/apps/*.apk; do [ -f $$a 
 
 on property:sys.boot_completed=1
     start gen_bridge
+    # Thread's daemon asks for its HAL every second for ever.
+    stop ot-daemon
 
 # The OEM lock HAL asks a Cuttlefish host service on hvc10, and the system
 # server waits for that HAL: the bridge binary stands in for the service.
@@ -127,6 +129,24 @@ on property:init.svc.seriallogging=running
 on property:init.svc.{name}=restarting
     stop {name}
 """ for name in CRASH_LOOPING)
+# Radios a phone has and gen's guest does not. Declared unavailable, the
+# system server does not start their services and apps (com.android.nfc,
+# Bluetooth, telephony, UWB, Thread), which otherwise look for their HALs
+# every second for as long as Android runs. Disabling the Bluetooth app
+# instead makes the system server crash at boot (it checks the feature
+# against the app).
+UNAVAILABLE_FEATURES = [
+    "android.hardware.nfc", "android.hardware.nfc.any", "android.hardware.nfc.hce",
+    "android.hardware.nfc.hcef", "android.hardware.nfc.uicc", "android.hardware.nfc.ese",
+    "android.hardware.bluetooth", "android.hardware.bluetooth_le",
+    "android.hardware.uwb", "android.hardware.thread_network",
+    "android.hardware.telephony", "android.hardware.telephony.gsm", "android.hardware.telephony.cdma",
+    "android.hardware.telephony.data", "android.hardware.telephony.ims", "android.hardware.telephony.radio.access",
+    "android.hardware.telephony.subscription", "android.hardware.telephony.calling",
+    "android.hardware.telephony.messaging", "android.hardware.telephony.euicc",
+]
+UNAVAILABLE_XML = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- gen: radios this guest does not have -->\n<permissions>\n" + "".join(
+    f'    <unavailable-feature name="{f}" />\n' for f in UNAVAILABLE_FEATURES) + "</permissions>\n"
 # Labels for the rebuilt odm, as the platform's file_contexts gives them.
 ODM_FILE_CONTEXTS = """\
 /odm(/.*)?          u:object_r:vendor_file:s0
@@ -253,6 +273,9 @@ def add_gen_rc(out, super_at, tmp):
     os.makedirs(os.path.join(root, "etc", "init"), exist_ok=True)
     with open(os.path.join(root, "etc", "init", "gen.rc"), "w") as f:
         f.write(GEN_RC)
+    os.makedirs(os.path.join(root, "etc", "permissions"), exist_ok=True)
+    with open(os.path.join(root, "etc", "permissions", "gen-unavailable-features.xml"), "w") as f:
+        f.write(UNAVAILABLE_XML)
     os.makedirs(os.path.join(root, "etc", "gen"), exist_ok=True)
     with open(os.path.join(root, "etc", "gen", "sensors-hals.conf"), "w") as f:
         f.write("# gen: no sensors sub-HALs\n")
