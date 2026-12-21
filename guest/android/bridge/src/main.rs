@@ -8,11 +8,14 @@
 //!
 //! Without --package, every installed app that declares AppFunctions is
 //! offered. Metadata is read from each APK when the bridge starts; each
-//! call is one `cmd app_function execute-app-function`.
+//! call is one `cmd app_function execute-app-function`. The apps'
+//! notifications are forwarded too, on gen's `notifications` request
+//! (notifications.rs).
 
 mod android;
 mod apk;
 mod metadata;
+mod notifications;
 mod oemlock;
 
 use std::collections::HashMap;
@@ -32,6 +35,8 @@ struct Bridge {
     documents: HashMap<String, Value>,
     /// What `list` answers, once read.
     packages: Option<Vec<Value>>,
+    /// The apps' notifications, as gen has been told about them.
+    feed: notifications::Feed,
 }
 
 pub fn log(message: &str) {
@@ -43,8 +48,12 @@ impl Bridge {
         let kind = request["type"].as_str();
         let result = match kind {
             Some("hello") if request["protocol"] != PROTOCOL => Err(format!("this provider speaks {PROTOCOL} only")),
-            Some("hello") => Ok(json!({"type": "hello", "protocol": PROTOCOL, "provider": "android-guest"})),
+            Some("hello") => Ok(json!({"type": "hello", "protocol": PROTOCOL, "provider": "android-guest", "notifications": true})),
             Some("list") => self.list().map(|packages| json!({"type": "list", "packages": packages})),
+            Some("notifications") => notifications::read().map(|now| {
+                self.feed.update(now);
+                self.feed.answer(request["since"].as_u64())
+            }),
             Some("execute") => self.execute(&request["request"]).map(|r| json!({"type": "execute", "response": r})),
             _ => Err(format!("unknown request type {}", kind.map_or("None".into(), |k| format!("'{k}'")))),
         };
@@ -169,7 +178,7 @@ fn main() {
     // every APK takes longer than that in an emulated guest. gen's hello
     // is answered once this is done.
     raw(&link);
-    let mut bridge = Bridge { only, documents: HashMap::new(), packages: None };
+    let mut bridge = Bridge { only, documents: HashMap::new(), packages: None, feed: Default::default() };
     if let Err(e) = bridge.scan() {
         log(&format!("reading the installed apps: {e}; trying again when gen asks"));
     }

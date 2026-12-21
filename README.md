@@ -18,7 +18,7 @@ in gen. This repository holds the Android side.
 | `bridge/metadata.py` | AppFunctions XML to the JSON form gen reads (the same conversion as gen's) |
 | `tests/` | Checks that need no device: a fake adb with one notes app, gen's own provider checker, and gen's kernel booting against the bridge |
 | `guest/` | The guest that runs under gen's own hypervisor (gen's `docs/hypervisor.md`): `build.sh` makes a guest bundle from a minimal Linux kernel (`linux/minimal.config`), a busybox initramfs (`initramfs/init`) and `provider/` (Rust), which answers `gen-provider/1` on the guest's virtio console; `bundle.py` packs it |
-| `guest/android/` | The Android (Cuttlefish) guest: `cf_bundle.py` and `cf_disk.py` make what gen boots; `bridge/` (Rust) is the bridge that runs inside Android and answers `gen-provider/1` on its virtio console with the AppFunctions of the apps installed there |
+| `guest/android/` | The Android (Cuttlefish) guest: `cf_bundle.py` and `cf_disk.py` make what gen boots; `bridge/` (Rust) is the bridge that runs inside Android and answers `gen-provider/1` on its virtio console with the AppFunctions of the apps installed there, and forwards their notifications (`dumpsys notification`) for gen's anticipation |
 | `tests/guest_boot.py` | Boots a guest bundle under gen (QEMU at EL2), checks the guest booted and its provider attached, then runs gen's `providers` suite with the guest as the provider |
 | `sample/notes/` | A small app with two AppFunctions (createNote, deleteNote), to check the bridge on a real device |
 
