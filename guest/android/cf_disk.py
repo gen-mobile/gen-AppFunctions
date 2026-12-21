@@ -83,12 +83,13 @@ on post-fs
     # sensors HAL: run the multi-HAL with no sub-HALs instead.
     mount none /odm/etc/gen/sensors-hals.conf /vendor/etc/sensors/hals.conf bind
 
-# Install the apps put on the disk with --apk (every boot; pm skips the
-# work when nothing changed), compile them ahead of time, then serve gen.
+# Install the apps put on the disk with --apk, compile them ahead of time
+# (on the first boot only: a marker in /data says it is done; doing it
+# every boot cost a minute on the phone), then serve gen.
 # On an emulated CPU an app left to verify and interpret its code at run
 # time took minutes for its first AppFunction call; compiling is done
 # once and skipped on later boots. ($$ is a $ to init.)
-service gen_bridge /system/bin/sh -c "for a in /mnt/gen/apps/*.apk; do [ -f $$a ] && pm install -r $$a; done; for p in $$(pm list packages -3); do cmd package compile -m speed $${p#package:}; done; exec /mnt/gen/gen-android-bridge /dev/hvc0"
+service gen_bridge /system/bin/sh -c "if [ ! -e /data/local/tmp/gen-apps-ready ]; then for a in /mnt/gen/apps/*.apk; do [ -f $$a ] && pm install -r $$a; done; for p in $$(pm list packages -3); do cmd package compile -m speed $${p#package:}; done; touch /data/local/tmp/gen-apps-ready; fi; exec /mnt/gen/gen-android-bridge /dev/hvc0"
     user root
     group root
     seclabel u:r:su:s0
@@ -144,6 +145,8 @@ UNAVAILABLE_FEATURES = [
     "android.hardware.telephony.data", "android.hardware.telephony.ims", "android.hardware.telephony.radio.access",
     "android.hardware.telephony.subscription", "android.hardware.telephony.calling",
     "android.hardware.telephony.messaging", "android.hardware.telephony.euicc",
+    "android.hardware.telephony.carrierlock", "android.hardware.telephony.ims.singlereg",
+    "android.hardware.telephony.satellite", "android.hardware.bluetooth_le.channel_sounding",
 ]
 UNAVAILABLE_XML = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- gen: radios this guest does not have -->\n<permissions>\n" + "".join(
     f'    <unavailable-feature name="{f}" />\n' for f in UNAVAILABLE_FEATURES) + "</permissions>\n"
