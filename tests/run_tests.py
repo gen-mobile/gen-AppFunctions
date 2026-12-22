@@ -6,7 +6,8 @@ A fake adb (tests/fake_adb.py) plays a device with one notes app, built
 here as an APK that carries tests/fixtures/app_functions_v2.xml. The same
 checks run against both bridges: the host one (bridge/, over adb) and the
 one that runs inside an Android guest (guest/android/bridge/, Rust), built
-for this machine and given `pm` and `cmd` that are the fake adb's shell.
+for this machine and given `pm`, `cmd`, `am` and `dumpsys` that are the
+fake adb's shell.
 
   tests/run_tests.py --gen ../gen             # needs a checkout of gen
   tests/run_tests.py --gen ../gen --kernel    # also boot gen in QEMU
@@ -132,7 +133,7 @@ def start_guest_bridge(tmp, apk, binary):
     guest), reached through a Unix socket like the host bridge."""
     bin_dir = os.path.join(tmp, "bin")
     os.mkdir(bin_dir)
-    for tool in ("pm", "cmd", "am"):
+    for tool in ("pm", "cmd", "am", "dumpsys"):
         with open(os.path.join(bin_dir, tool), "w") as f:
             f.write(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(os.path.join(HERE, 'fake_adb.py'))}"
                     f' shell "$({shlex.quote(sys.executable)} -c \'import shlex, sys; print(shlex.join(sys.argv[1:]))\''
@@ -217,6 +218,21 @@ def calls(sock):
     link.close()
 
 
+def notifications(sock):
+    print("notifications through the bridge")
+    from provider_link import Link  # noqa: E402
+    link = Link(sock)
+    first = link.request({"type": "notifications"})
+    check("the first answer is only a cursor", first.get("notifications") == [], first)
+    link.request({"type": "execute", "request": {
+        "targetPackageName": "com.example.notes",
+        "functionIdentifier": "com.example.notes.NoteFunctions#createNote", "parameters": {"title": "卵を買う"}}})
+    later = link.request({"type": "notifications", "since": first.get("cursor")})
+    news = [(n["app"], n["title"], n["text"]) for n in later.get("notifications", [])]
+    check("only what was posted since is forwarded", news == [("com.example.notes", "Note saved", "卵を買う")], later)
+    link.close()
+
+
 def kernel(gen, sock):
     print("gen's kernel")
     # From gen's root, as gen's own docs do: kernel/.cargo/config.toml picks
@@ -257,6 +273,7 @@ def main():
         try:
             provider_check(gen, sock)
             calls(sock)
+            notifications(sock)
         finally:
             proc.terminate()
     print(f"run_tests: {len(FAILURES)} failed" if FAILURES else "run_tests: all pass")

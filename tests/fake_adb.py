@@ -7,7 +7,9 @@ prints them (checked on an emulator, Android CANARY build ZP11.251121.011,
 against sample/notes): the result GenericDocument as JSON, every property
 an array; "{}" for nothing; on failure "Error executing app function:
 android.app.appfunctions.AppFunctionException: MESSAGE (code N). See logcat
-for more details." and adb exiting with 255. The app's state is kept in $FAKE_ADB_STATE between calls, and the
+for more details." and adb exiting with 255. `dumpsys notification` lists
+one notification that was there from the start and one for each note, as
+NotificationRecord.dump in AOSP prints them. The app's state is kept in $FAKE_ADB_STATE between calls, and the
 APK it serves is $FAKE_ADB_APK.
 """
 
@@ -79,6 +81,27 @@ def execute(opts):
     print("{}")
 
 
+def notification(ident, title, text):
+    key = f"0|{PACKAGE}|{ident}|null|10120"
+    return f"""\
+    NotificationRecord(0x0d00{ident:04x}: pkg={PACKAGE} user=UserHandle{{0}} id={ident} tag=null importance=3 key={key}: Notification(channel=notes flags=0x10))
+      flags=AUTO_CANCEL
+      notification=
+            extras={{
+                android.title=String ({title})
+                android.text=String ({text})
+            }}
+      publicNotification=null"""
+
+
+def dump_notifications():
+    print("Current Notification Manager state:\n  Notification List:")
+    print(notification(0, "Welcome", "Write your first note"))
+    for note in load()["notes"]:
+        print(notification(note["id"], "Note saved", note["title"]))
+    print()
+
+
 def main():
     args = sys.argv[1:]
     if args[:1] == ["-s"]:
@@ -103,6 +126,8 @@ def main():
         return fail("", 1)
     if words == ["am", "get-current-user"]:
         return print(0)
+    if words == ["dumpsys", "notification", "--noredact"]:
+        return dump_notifications()
     if words[:3] == ["cmd", "app_function", "execute-app-function"]:
         opts = dict(zip(words[3::2], words[4::2]))
         return execute(opts)
