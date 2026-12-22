@@ -12,7 +12,7 @@ jobs:
       - name: Check out gen
         uses: actions/checkout@v4
         with:
-          repository: chigichan24/gen
+          repository: gen-mobile/gen
           path: gen
       - name: Install QEMU
         run: |
