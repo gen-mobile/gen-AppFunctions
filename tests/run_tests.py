@@ -232,7 +232,7 @@ def kernel(gen, sock):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--gen", required=True, help="a checkout of github.com/chigichan24/gen")
+    ap.add_argument("--gen", required=True, help="a checkout of github.com/gen-mobile/gen")
     ap.add_argument("--kernel", action="store_true", help="also boot gen's kernel (needs Rust and QEMU)")
     args = ap.parse_args()
     gen = os.path.abspath(args.gen)

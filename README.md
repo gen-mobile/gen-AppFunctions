@@ -1,12 +1,12 @@
 # gen-AppFunctions
 
-An optional **external provider** for [gen](https://github.com/chigichan24/gen):
+An optional **external provider** for [gen](https://github.com/gen-mobile/gen):
 it lets gen call the real [Android AppFunctions](https://developer.android.com/ai/appfunctions)
 of existing apps, which run in an isolated Android guest, outside gen.
 
 gen itself stays minimal and works without this repository. gen defines the
 provider protocol, `gen-provider/1`, and checks its own side of it; see
-[docs/providers.md](https://github.com/chigichan24/gen/blob/main/docs/providers.md)
+[docs/providers.md](https://github.com/gen-mobile/gen/blob/main/docs/providers.md)
 in gen. This repository holds the Android side.
 
 ## What is here

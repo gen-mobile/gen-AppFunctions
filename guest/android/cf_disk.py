@@ -73,7 +73,7 @@ CRASH_LOOPING = ["bt_hci", "vendor.uwb_hal", "vendor.threadnetwork_hal", "vendor
 # (cf_bundle.py); the bridge runs as root in the su domain, which
 # userdebug builds have, so `cmd app_function` may run any app's function.
 GEN_RC = """\
-# gen's AppFunctions bridge (github.com/chigichan24/gen-appfunctions,
+# gen's AppFunctions bridge (github.com/gen-mobile/gen-appfunctions,
 # guest/android/bridge): gen-provider/1 on gen's provider link.
 on post-fs
     mkdir /mnt/gen 0755 root root
